@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Megacrash</title>
+<meta name="claude:search" content="Megacrash is a realistic 3D car crash game. Drive a sports car down an approach road, grab speed bolts, plough into live traffic and cause as many dollars of damage as possible. After impact you steer the wreck, set off a Crashbreaker explosion, bring down bridges and buildings, and collect 2X, 4X and cash bonuses. An arcade crash-junction game for keyboard, touch or gamepad.">
+<link rel="icon" href="/assets/icon.svg">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="flash"></div>
+<div id="pops"></div>
+
+<div id="hud" hidden>
+  <div id="score"><span id="damage">$0</span><div id="mults"></div><small id="wrecks"></small></div>
+  <div id="clock" hidden><i></i><b></b></div>
+  <div id="drivebar"><div id="speed"><b>0</b><span>km/h</span></div><div class="bar" id="boost"><i></i><span>Boost</span></div></div>
+  <div id="crashbar" hidden><div class="bar" id="impact"><i></i><span>Impact time</span></div><div class="bar" id="breaker"><i></i><span></span></div></div>
+  <p id="hint"></p>
+</div>
+
+<div id="touch" hidden>
+  <button data-hold="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button>
+  <button data-hold="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button>
+  <button data-hold="up" class="crash-only" aria-label="Away"><svg viewBox="0 0 24 24"><path d="m4 16 8-9 8 9z"/></svg></button>
+  <button data-hold="down" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m4 8 8 9 8-9z"/></svg></button>
+  <button data-hold="boost" class="big">Boost</button>
+  <button data-hold="breaker" class="big crash-only">Boom</button>
+</div>
+
+<main id="menu" hidden>
+  <header><h1>Megacrash</h1><p>Drive fast. Hit everything. Send them the bill.</p></header>
+  <section id="picked"><h2></h2><p id="blurb"></p><p id="targets"></p>
+    <div class="row"><button id="play" class="go">Start the run</button><button id="shuffle" class="alt" hidden>New random map</button></div>
+  </section>
+  <nav id="cards" aria-label="Maps"></nav>
+  <div id="corner"><button id="quality" class="alt"></button><button id="about" class="alt">Credits</button></div>
+  <p id="keys"><kbd>WASD</kbd> or arrows drive, and steer the wreck. <kbd>Shift</kbd> boost, then slow motion. <kbd>Space</kbd> Crashbreaker. <kbd>Mouse</kbd> or <kbd>Q</kbd> <kbd>E</kbd> look around. <kbd>R</kbd> retry. <kbd>M</kbd> sound. <kbd>G</kbd> graphics.</p>
+</main>
+
+<section id="credits" hidden aria-labelledby="credits-title">
+  <h2 id="credits-title">Credits</h2>
+  <p>Cars and buildings are the work of these artists on Sketchfab, shared under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. They were resized, simplified and made breakable for this game.</p>
+  <dl id="artists"></dl>
+  <p>Skies, ground scans, rocks, plants and street props: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0). Trees grown with <a href="https://github.com/dgreenheck/ez-tree" target="_blank" rel="noopener">ez-tree</a>. Made with three.js and Rapier.</p>
+  <button id="credits-back" class="go">Back to the maps</button>
+</section>
+
+<section id="results" hidden aria-live="polite">
+  <h2 id="verdict"></h2>
+  <dl id="tally"></dl>
+  <div id="total"></div>
+  <div id="medals"></div>
+  <div class="row"><button id="again" class="go">Crash again</button><button id="next" class="alt">Next map</button><button id="quit" class="alt">Maps</button><button id="inspect" class="alt">View the wreckage</button></div>
+</section>
+<div id="inspectbar" hidden><p>Mouse or drag looks around, <kbd>WASD</kbd> moves, wheel or pinch zooms</p><button id="back" class="go">Back to results</button></div>
+<div id="loading">Megacrash</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
