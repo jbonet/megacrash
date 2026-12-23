@@ -59,9 +59,9 @@ async function boot() {
     $('shuffle').hidden = l.id !== 'random';
   };
   const select = (i) => { pick = i; game.menu(game.levels[i]); cards(); $('touch').hidden = true; };
-  const play = () => { audio.start(); game.start(game.levels[pick]); $('touch').hidden = !input.isTouch; document.activeElement?.blur(); };
+  const play = (intro = true) => { audio.start(); game.start(game.levels[pick], intro); $('touch').hidden = !input.isTouch; document.activeElement?.blur(); };
   game.openMenu = () => select(pick);
-  $('play').onclick = play; $('again').onclick = play;
+  $('play').onclick = () => play(); $('again').onclick = () => play(false);
   $('inspect').onclick = () => { audio.play('ui'); game.setInspect(true); document.activeElement?.blur(); };
   $('back').onclick = () => { audio.play('ui'); game.setInspect(false); };
   $('quit').onclick = () => { audio.play('ui'); select(pick); };

@@ -15,7 +15,6 @@ h1, h2, #damage, #speed b, #mults b, #total, .pop, #clock b { text-shadow: 0 1px
 /* in-game */
 #score { position: absolute; top: 18px; right: 26px; text-align: right; }
 #damage { display: block; font-size: clamp(42px, 6.4vw, 78px); line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; transform-origin: 100% 50%; }
-#wrecks { display: block; font-size: 18px; text-shadow: 0 1px 4px #000c; }
 #mults { display: flex; justify-content: flex-end; gap: 10px; }
 #mults b { font: 46px/1 var(--display); animation: slam .35s ease-out; }
 #clock { position: absolute; top: 22px; left: 26px; width: min(30vw, 260px); }
@@ -36,6 +35,18 @@ h1, h2, #damage, #speed b, #mults b, #total, .pop, #clock b { text-shadow: 0 1px
 .pop.big { font-size: 58px; color: var(--gold); } .pop.word { font-size: 72px; color: #fff; } .pop.good { font-size: 74px; color: var(--sky); }
 @keyframes slam { from { transform: scale(1.6) ; opacity: 0; } }
 @keyframes throb { to { transform: scale(1.06); } }
+
+/* the look round before a run, and the count after it */
+#cine { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#cine::before, #cine > div { content: ''; position: absolute; left: 0; right: 0; height: 84px; background: #0b0d10d8; }
+#cine::before { top: 0; } #cine > div { bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 30px; }
+#cine-title { position: absolute; top: 16px; right: 30px; font-size: 44px; line-height: 52px; }
+#cine-targets { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font: 700 clamp(30px, 4.6vw, 50px)/1.25 var(--display); color: var(--gold); white-space: pre; text-align: center; text-shadow: 0 1px 2px #000a, 0 2px 18px #000a; opacity: 0; transition: opacity .3s; }
+#cine-targets.on { opacity: 1; }
+#bill { font: 700 clamp(38px, 5vw, 58px)/1 var(--display); color: var(--gold); font-variant-numeric: tabular-nums; } #skip { font-size: 20px; }
+#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; } #fade.cut { animation: cut .45s ease-out; }
+@keyframes cut { from { opacity: 1; } }
+.pop.bill { font-size: 30px; line-height: 1; text-align: center; white-space: pre; } .pop.bill::first-line { font-size: 21px; color: #fff; } .pop.bill { color: var(--gold); }
 
 /* touch */
 #touch button { position: fixed; bottom: 24px; width: 72px; height: 72px; border-radius: 50%; border: 4px solid var(--ink); background: #ffffffd0; color: var(--ink); display: grid; place-items: center; padding: 0; touch-action: none; }

@@ -12,8 +12,11 @@
 <div id="flash"></div>
 <div id="pops"></div>
 
+<div id="fade"></div>
+<div id="cine" hidden><h2 id="cine-title"></h2><p id="cine-targets"></p><div><span id="bill"></span><small id="skip"></small></div></div>
+
 <div id="hud" hidden>
-  <div id="score"><span id="damage">$0</span><div id="mults"></div><small id="wrecks"></small></div>
+  <div id="score"><span id="damage">$0</span><div id="mults"></div></div>
   <div id="clock" hidden><i></i><b></b></div>
   <div id="drivebar"><div id="speed"><b>0</b><span>km/h</span></div><div class="bar" id="boost"><i></i><span>Boost</span></div></div>
   <div id="crashbar" hidden><div class="bar" id="impact"><i></i><span>Impact time</span></div><div class="bar" id="breaker"><i></i><span></span></div></div>
@@ -24,7 +27,7 @@
   <button data-hold="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M16 4 7 12l9 8z"/></svg></button>
   <button data-hold="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8z"/></svg></button>
   <button data-hold="up" class="crash-only" aria-label="Away"><svg viewBox="0 0 24 24"><path d="m4 16 8-9 8 9z"/></svg></button>
-  <button data-hold="down" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m4 8 8 9 8-9z"/></svg></button>
+  <button data-hold="down" aria-label="Brake"><svg viewBox="0 0 24 24"><path d="m4 8 8 9 8-9z"/></svg></button>
   <button data-hold="boost" class="big">Boost</button>
   <button data-hold="breaker" class="big crash-only">Boom</button>
 </div>
@@ -36,7 +39,7 @@
   </section>
   <nav id="cards" aria-label="Maps"></nav>
   <div id="corner"><button id="quality" class="alt"></button><button id="about" class="alt">Credits</button></div>
-  <p id="keys"><kbd>WASD</kbd> or arrows drive, and steer the wreck. <kbd>Shift</kbd> boost, then slow motion. <kbd>Space</kbd> Crashbreaker. <kbd>Mouse</kbd> or <kbd>Q</kbd> <kbd>E</kbd> look around. <kbd>R</kbd> retry. <kbd>M</kbd> sound. <kbd>G</kbd> graphics.</p>
+  <p id="keys"><kbd>WASD</kbd> or arrows drive, and steer the wreck. <kbd>Shift</kbd> boost, then slow motion. <kbd>Space</kbd> brake, then Crashbreaker. <kbd>Mouse</kbd> or <kbd>Q</kbd> <kbd>E</kbd> look around. <kbd>R</kbd> retry. <kbd>M</kbd> sound. <kbd>G</kbd> graphics.</p>
 </main>
 
 <section id="credits" hidden aria-labelledby="credits-title">

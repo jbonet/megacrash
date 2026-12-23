@@ -34,8 +34,9 @@ export class Player {
     this.steer = damp(this.steer, input.x, 9, STEP);
     this.kick = Math.max(0, this.kick - STEP);
     const wants = input.on('boost') && this.meter > 0;
-    this.boosting = wants || this.kick > 0;
-    if (wants && !this.kick) this.meter = Math.max(0, this.meter - STEP * 0.3);
+    if (input.on('down') || input.on('breaker')) this.kick = 0; // the brake always wins
+    this.boosting = (wants || this.kick > 0) && !input.on('down') && !input.on('breaker');
+    if (this.boosting && !this.kick) this.meter = Math.max(0, this.meter - STEP * 0.3);
 
     if (this.grounded) {
       if (!was && this.air > 0.35) this.landed = this.air;
@@ -44,15 +45,16 @@ export class Player {
       const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
       let f = -v.x * s * cp + v.y * sp - v.z * c * cp;
       let side = v.x * c - v.z * s;
-      const gas = this.boosting || autoGas || input.on('up'), brake = input.on('down') && !this.boosting;
+      const hand = input.on('breaker'), brake = input.on('down') || hand, gas = !brake && (this.boosting || autoGas || input.on('up'));
       const max = this.boosting ? BOOST : CRUISE;
-      if (brake) f = Math.max(-9, f - 34 * STEP);
+      this.braking = brake && f > 3;
+      if (brake) f = Math.max(hand ? Math.min(f, 0) : -9, f - (f > 0 ? 30 : 12) * STEP);
       else if (gas) f += (f < max ? (this.boosting ? 40 : 19) * (1 - 0.75 * Math.max(f, 0) / max) : -7) * STEP;
       else f -= Math.sign(f) * Math.min(Math.abs(f), 5 * STEP);
       if (p.z > 45 && w.beside(p.x, p.z) > 2.2 && f > 26) f -= 9 * STEP; // grass
-      const rate = clamp(f / 10, -1, 1) * lerp(1.55, 0.62, clamp(Math.abs(f) / 65));
+      const rate = clamp(f / 10, -1, 1) * lerp(1.55, 0.62, clamp(Math.abs(f) / 65)) * (this.braking ? 1.75 : gas ? 1 : 1.25); // weight on the front wheels turns the car in
       this.yaw -= this.steer * rate * STEP;
-      side *= Math.exp(-5.5 * STEP);
+      side *= Math.exp((this.braking ? -3.6 : -5.5) * STEP);
       // Rails: slide along them, never snag on them.
       let x = p.x;
       if (w.railed && p.z < w.railed[0] && p.z > w.railed[1]) {
@@ -73,7 +75,7 @@ export class Player {
       if (x !== p.x) car.body.setTranslation({ x, y: p.y, z: p.z }, true);
       this.speed = f;
     } else {
-      this.air += STEP;
+      this.air += STEP; this.braking = false;
       this.yaw -= this.steer * 0.45 * STEP;
       this.pitch = damp(this.pitch, clamp(Math.atan2(v.y, Math.max(8, this.speed)), -0.6, 0.5), 1.8, STEP);
       this.speed = Math.hypot(v.x, v.z);
@@ -84,8 +86,15 @@ export class Player {
     car.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     car.spin += (this.speed / car.T.r) * STEP;
     car.steer = -this.steer * 0.42;
-    car.lean.setFromEuler(E.set(this.boosting ? 0.035 : 0, -this.steer * 0.09, this.steer * 0.06 * clamp(this.speed / 30)));
+    car.lean.setFromEuler(E.set(this.boosting ? 0.035 : this.braking ? -0.04 : 0, -this.steer * 0.09, this.steer * 0.06 * clamp(this.speed / 30)));
   }
+
+  /** Stands still on the start line while the camera shows you round. */
+  wait() {
+    const { car } = this, h = (this.home ||= car.p1.clone());
+    car.body.setTranslation(h, true); car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); car.body.setAngvel({ x: 0, y: 0, z: 0 }, true); this.speed = 0;
+  }
+  go() { this.speed = 26; this.car.body.setLinvel({ x: -Math.sin(this.yaw) * 26, y: 0, z: -Math.cos(this.yaw) * 26 }, true); }
 
   collectBoost() {
     this.kick = 1.5; this.meter = Math.min(1, this.meter + 0.4);

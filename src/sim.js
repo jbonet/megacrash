@@ -52,6 +52,7 @@ export class Sim {
     this.tick = 0;
     this.rush = false; this.prey = 0; // how far right of the centre line the player drives
     this.player = null;
+    this.calm = false; // the clock has run out: no new traffic, and whoever still drives pulls up
     this.chaos = false; // set once the player has crashed: signals fail and drivers panic
     this.solidGround = (col) => { const e = this.byCollider.get(col.handle); return !!e && (e.kind === 'static' || e.look?.m > 10 || (e.site?.ground && e.state < 2)); };
 
@@ -173,7 +174,9 @@ export class Sim {
     amount = Math.min(amount, car.health);
     if (amount <= 0.004) return;
     car.health -= amount;
-    if (!car.isPlayer || car.wrecked) this.hooks.damage(car.T.usd * amount, car.p1, null);
+    // Your own wreck never quite dies, but it can only be written off once.
+    const bill = car.isPlayer ? Math.min(amount, 1 - (car.billed || 0)) : amount; if (car.isPlayer && car.wrecked) car.billed = (car.billed || 0) + bill;
+    if (bill > 0 && (!car.isPlayer || car.wrecked)) this.hooks.damage(car.T.usd * bill, car.p1, null, car);
     if (car.health < 0.45 && car.burn <= 0) car.burn = 5 + Math.random() * 6;
     if (car.isPlayer) { car.health = Math.max(car.health, 0.35); return; }
     if (car.health <= 0.02 && !car.fused) {
@@ -193,7 +196,7 @@ export class Sim {
       car.body.setLinvel({ x: v.x, y: v.y + (big ? 5 : 3.5), z: v.z }, true);
       car.body.setAngvel({ x: rnd(2), y: rnd(1.5), z: rnd(2) }, true);
     }
-    if (big) this.hooks.damage(100000, car.p1, 'TANKER BOOM!');
+    if (big) this.hooks.damage(100000, car.p1, 'TANKER BOOM!', car);
   }
 
   /** Shows the detail level that suits the distance and brings its bodywork up to date with the dents so far. */
@@ -334,7 +337,7 @@ export class Sim {
     c.body.setLinvel(vel ? { x: vel.x, y: vel.y + (light ? 1.5 : 0), z: vel.z } : { x: rnd(1), y: -1, z: rnd(1) }, true);
     c.body.setAngvel({ x: rnd(light ? 5 : 0.8), y: rnd(light ? 5 : 0.5), z: rnd(light ? 5 : 0.8) }, true);
     if (light && !c.slots) c.col.setCollisionGroups(groups(G.CHUNK, G.STATIC | G.CHUNK)); // small props never block cars
-    this.hooks.damage(L.usd, p, null);
+    this.hooks.damage(L.usd, p, null, c.site);
     if (!light) {
       this.fx.dust(p, 2 + L.half[0] * 0.5, 3);
       if (L.ruin) { this.fx.glass(p, c.slots ? 5 : 10, vel, Math.max(0, c.site?.base ?? 0)); if (!c.slots) this.stones(c, 1, 0.4); else if (Math.random() < 0.5) this.crumbs(c, 1); }
@@ -348,7 +351,7 @@ export class Sim {
     if (c.slots) { if (!c.site.due) { c.site.due = true; this.after(0.05, () => this.settle(c.site)); } } else if (c.site?.brittle && !c.site.falling && (c.site.hits = (c.site.hits || 0) + (c.floor ? 1 : 2)) >= 3) this.collapse(c.site);
     if (c.site && !c.site.done && ++c.site.broken > c.site.total * 0.6) {
       c.site.done = true;
-      this.hooks.damage(c.site.bonus, p, c.site.label);
+      this.hooks.damage(c.site.bonus, p, c.site.label, c.site);
       this.hooks.shake(0.9, p);
     }
     for (const d of c.deps) this.after(0.07 + Math.random() * 0.16, () => this.checkSupport(d));
@@ -731,6 +734,19 @@ export class Sim {
     }
   }
 
+  /** Takes all moving traffic off the road, ready to be laid out afresh. */
+  clearTraffic() {
+    for (const c of this.cars) if (!c.isPlayer && !c.parked && !c.gone) this.removeCar(c);
+    this.cars = this.cars.filter((c) => !c.gone);
+    for (const l of this.lanes) Object.assign(l, { last: null, hunter: null, k: 0, next: 0 });
+  }
+
+  /** True once every wreck and falling wall nearby has come to rest. */
+  settled() {
+    for (const m of this.movers) if (m.body && !m.body.isSleeping() && m.v.lengthSq() > 1.4 && Math.hypot(m.p1.x, m.p1.z) < 110 && m.p1.y > -6 && (m.kind === 'car' || m.look?.m > 1)) return false;
+    return true;
+  }
+
   /** Level crossings are shut while a train is on them or close. */
   crossing(g) {
     if (g.tick !== this.tick) { g.tick = this.tick; g.shut = this.cars.some((c) => c.lane === g.rail && c.s > g.at - c.speed * 3.5 - c.T.l && c.s < g.at + c.T.l / 2 + 4); }
@@ -742,7 +758,7 @@ export class Sim {
     const cycle = this.rush ? 0 : this.time % 21;
     const green = this.chaos ? 'both' : cycle < 9 ? 'x' : cycle < 12.6 ? '' : cycle < 17.4 ? 'z' : '';
     const p = _pos, tan = V();
-    for (const lane of this.lanes) {
+    if (!this.calm) for (const lane of this.lanes) {
       if (!lane.once && (!lane.last || lane.last.gone || lane.last.lane !== lane ? this.laneFree(lane) : lane.last.s - lane.a > lane.next) && this.cars.length < MAX_CARS) this.spawnOn(lane, lane.a);
     }
     for (let i = 0; i < this.cars.length; i++) {
@@ -762,6 +778,7 @@ export class Sim {
         halt(lane.stop - c.s - c.T.l / 2);
       }
       if (lane.gates && !this.chaos) for (const g of lane.gates) { const d = g.s - c.s - c.T.l / 2; if (d > -1 && d < 70 && this.crossing(g)) halt(d); }
+      if (this.calm) a = c.speed > 0.05 ? -7 : 0;
       if (gap < 80) { const want = 2 + Math.max(0, c.speed * 0.4 + (c.speed * (c.speed - lead)) / 12); a -= 5 * (want / Math.max(gap, 0.3)) ** 2; } // keeps its distance, more so from something slower
       c.speed = Math.max(0, c.speed + clamp(a, -12, 5) * STEP);
       c.s += c.speed * STEP;
@@ -800,7 +817,7 @@ export class Sim {
 
   /** Sideways speed of a panicking driver: into the player if in reach, or off the road into whatever is there. */
   swerve(c, tan) {
-    if (!this.chaos || c.lane.train || !this.player || this.player.gone) return 0;
+    if (!this.chaos || this.calm || c.lane.train || !this.player || this.player.gone) return 0;
     const P = this.player.p1, dx = P.x - c.p1.x, dz = P.z - c.p1.z;
     const ahead = dx * tan.x + dz * tan.z, lat = dz * tan.x - dx * tan.z;
     let v = 0;

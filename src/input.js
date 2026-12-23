@@ -27,7 +27,7 @@ export class Input {
     // Drag (or just move the mouse in free look) to orbit, wheel or pinch to zoom.
     const held = new Map();
     const spread = () => { const [a, b] = [...held.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
-    addEventListener('pointerdown', (e) => { if (e.target.id === 'view') held.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+    addEventListener('pointerdown', (e) => { if (e.target.id === 'view') { held.set(e.pointerId, { x: e.clientX, y: e.clientY }); this.press.tap = true; } });
     addEventListener('pointermove', (e) => {
       const p = held.get(e.pointerId);
       if (!p) {

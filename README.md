@@ -20,13 +20,15 @@ It is built for a dedicated graphics card. Quality is chosen automatically and d
 |---|---|---|
 | `WASD` / arrows | Steer, gas, brake | Push the wreck around |
 | `Shift` | Boost | Slow motion with stronger steering |
-| `Space` | | Crashbreaker explosion, once charged |
+| `Space` | Brake (so does `S`) | Crashbreaker explosion, once per run |
 
 `R` retries, `Esc` returns to the maps, `M` toggles sound, `G` changes the graphics quality. After a crash the mouse (or `Q`/`E`, or dragging) looks around and the wheel zooms. **View the wreckage** on the results screen lets you fly around the scene. Touch and gamepad work too.
 
-- There is traffic on the road in, both ways. Cars and vans get shunted aside and only cost you speed; the crash starts at the junction.
+- A run opens with a look round the junction (any key skips it). Braking into a turn swings the car round faster.
+- The road in is mostly open, with a car or two each way. Cars and vans get shunted aside and only cost you speed; the crash starts at the junction.
 - Wrecks add time to the clock, a little less with every second that passes.
-- Cash and 2X coins appear on impact. The 4X coin appears after your first Crashbreaker. Multipliers stack.
+- No money is shown during the crash. When the wrecks have settled, the camera visits them and adds up the bill, then applies your multipliers.
+- Cash and 2X coins appear on impact. The 4X coin appears after your Crashbreaker. Multipliers stack.
 - Ram a building and it comes down across the nearest road. Bridges, cranes, gas stations and trains pay out too.
 
 There are seven maps, each with its own road layout, plus a random one that is different every time.

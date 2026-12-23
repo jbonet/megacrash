@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { kit, loadKit } from './kit.js';
-import { World, kitFor, PICKUP_COLOR, kindOf, shortUsd } from './world.js';
+import { World, kitFor, PICKUP_COLOR, kindOf } from './world.js';
 import { Player } from './player.js';
 import { FX } from './fx.js';
 import { STEP, G } from './sim.js';
@@ -10,7 +10,10 @@ import { LEVELS, randomLevel } from './levels.js';
 import { usd } from './hud.js';
 import { clamp, damp, lerp, shared } from './gfx.js';
 
-const DRIVE_LIMIT = 45;
+const DRIVE_LIMIT = 60;
+const TOUR = [3, 2.4, 3]; // seconds for each shot of the look round
+const NAMES = { hatch: 'Hatchback', sedan: 'Saloon', estate: 'Estate', suv: 'SUV', taxi: 'Taxi', police: 'Police car', sports: 'Sports car', pickup: 'Pickup', van: 'Van', ambulance: 'Ambulance', bus: 'Bus', truck: 'Truck', tanker: 'Fuel tanker', wagon: 'Rail wagon', player: 'Your car' };
+const PLACES = { 'BUILDING DOWN!': 'Building', 'GAS STATION!': 'Gas station', 'RAILWAY COLLAPSE!': 'Railway bridge', 'BRIDGE COLLAPSE!': 'Bridge' };
 const SAVE = 'megacrash.v1';
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _dir = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
@@ -32,7 +35,8 @@ export class Game {
   store() { try { localStorage.setItem(SAVE, JSON.stringify(this.save)); } catch { /* storage unavailable */ } }
 
   zero() {
-    Object.assign(this, { damage: 0, cash: 0, mult: 1, wrecks: 0, structures: 0, charge: 0, impact: 1, clock: 0, clockMax: 1, hold: 0, quiet: 0, runTime: 0, popUsd: 0, popT: 0, flash: 0, broke: false });
+    Object.assign(this, { damage: 0, cash: 0, mult: 1, wrecks: 0, structures: 0, charge: 0, impact: 1, clock: 0, clockMax: 1, hold: 0, quiet: 0, runTime: 0, tally: 0, said: '', flash: 0, broke: false });
+    this.bills = new Map(); // what each vehicle and building has cost so far
   }
 
   load(def, rush = false) {
@@ -43,7 +47,7 @@ export class Game {
     this.acc = 0; this.scale = 1; this.shake = 0;
     this.need = def.breaker;
     this.world = new World(this.scene, this.fx, {
-      damage: (n, pos, label) => this.onDamage(n, pos, label),
+      damage: (n, pos, label, src) => this.onDamage(n, pos, label, src),
       wreck: (car) => this.onWreck(car),
       playerHit: (dv, other) => this.onPlayerHit(dv, other),
       sound: (n, v, p) => this.audio.play(n, v, p),
@@ -78,19 +82,65 @@ export class Game {
     this.hud.reset(); this.hud.show('menu'); this.heat();
   }
 
-  start(def = this.def) {
-    if (!this.ready(def)) return this.prepare(def, () => this.start(def));
+  start(def = this.def, intro = false) {
+    if (!this.ready(def)) return this.prepare(def, () => this.start(def, intro));
     this.load(def, true);
     this.player = new Player(this.world);
     if (this.beam) { const l = this.beam; l.intensity = 2600; l.position.set(0, 0.1, -2.2); l.target.position.set(0, -1.1, -22); this.player.car.mesh.add(l, l.target); }
-    this.state = 'drive';
     this.camYaw = this.player.yaw;
-    this.hud.reset(); this.hud.show('hud');
-    this.input.clear(); this.resetCam();
+    this.hud.reset(); this.input.clear(); this.resetCam();
+    if (intro) {
+      this.state = 'intro'; this.tour = 0; this.shotNo = -1; this.shots = [this.shot(this.world.cx(0), 2, 0, 58, 0)]; this.shots.push(this.landmark(this.shots[0].a));
+      this.hud.cine(def.name, this.input.isTouch ? 'Tap to start' : 'Space to start'); this.placeTourCam();
+    } else this.go();
+    this.heat();
+  }
+
+  /** Behind the wheel. */
+  go() {
+    this.state = 'drive'; this.input.clear(); this.hud.show('hud'); this.hud.cut();
+    this.player.go();
     this.focus.copy(this.player.pos);
     this.hud.pop('GO!', null, 'word', 1);
-    this.hud.hint(this.input.isTouch ? 'Hit the traffic, or ram a building to drop it on the road' : 'Hold W to drive, Shift to boost. Ram a building to drop it on the road!', 5);
-    this.placeDriveCam(1, true); this.heat();
+    this.hud.hint(this.input.isTouch ? 'Hit the traffic, or ram a building to drop it on the road' : 'W drives, S or Space brakes, Shift boosts. Brake into a turn to swing the car round', 5);
+    this.placeDriveCam(1, true);
+  }
+
+  // ------------------------------------------------------------- the look round before a run
+  /** Finds the side of a point with the clearest view of it. */
+  shot(x, y, z, r, bulk, not = null) {
+    const at = new THREE.Vector3(x, y, z), w = this.world.sim.world, open = (a) => {
+      const from = { x: x + Math.sin(a) * r, y: Math.max(y, this.world.ground(x + Math.sin(a) * r, z + Math.cos(a) * r)) + r * 0.36, z: z + Math.cos(a) * r }, d = { x: x - from.x, y: y - from.y, z: z - from.z }, l = Math.hypot(d.x, d.y, d.z);
+      const hit = w.castRay(new RAPIER.Ray(from, { x: d.x / l, y: d.y / l, z: d.z / l }), l, true, RAPIER.QueryFilterFlags.ONLY_FIXED);
+      return Math.min(hit ? hit.timeOfImpact : l, l - bulk);
+    };
+    let best = -1, a0 = 0;
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283; if (not !== null && Math.cos(a - not) > 0.4) continue; const k = Math.min(open(a - 0.3), open(a - 0.1), open(a + 0.1), open(a + 0.3)); if (k > best + 0.5) { best = k; a0 = a; } }
+    return { at, r, a: a0 };
+  }
+
+  /** The most expensive thing to knock down around the junction. */
+  landmark(not) {
+    const near = this.world.sim.sites.filter((s) => Math.hypot(s.x, s.z) < 85), s = near.sort((a, b) => b.bonus - a.bonus)[0];
+    if (!s) { const p = this.world.crashPickups.find((l) => l.kind === 'x4') || { x: 0, y: 2, z: 0 }; return this.shot(p.x, p.y, p.z, 34, 0, not); }
+    const [w, h, d] = s.model.size, bulk = s.span ? 8 : Math.hypot(w, d) / 2;
+    return this.shot(s.x, s.span ? 6 : s.y + Math.min(h * 0.45, 16), s.z, s.span ? 52 : bulk + 38, bulk, not);
+  }
+
+  placeTourCam() {
+    const w = this.world, cam = this.camera; let t = this.tour, i = 0; while (i < 2 && t > TOUR[i]) t -= TOUR[i++];
+    const k = clamp(t / TOUR[i]);
+    if (i !== this.shotNo) { this.shotNo = i; if (i) this.hud.cut(); if (i === 2) this.hud.targets(this.def.targets); }
+    cam.up.set(0, 1, 0);
+    if (i < 2) {
+      const s = this.shots[i], a = s.a + (k - 0.5) * 0.6, r = s.r * (1.04 - k * 0.12), x = s.at.x + Math.sin(a) * r, z = s.at.z + Math.cos(a) * r;
+      this.focus.copy(s.at); cam.position.set(x, Math.max(s.at.y, w.ground(x, z)) + s.r * 0.36 * (1.08 - k * 0.16), z); cam.lookAt(s.at);
+    } else { // back up the road, to end behind the car
+      const e = 1 - (1 - k) ** 3, p = this.player, sn = Math.sin(p.yaw), c = Math.cos(p.yaw), z = lerp(w.startZ * 0.45, p.pos.z + c * 7.4, e), near = clamp((z - p.pos.z + 30) / 37);
+      cam.position.set(lerp(w.cx(z), p.pos.x + sn * 7.4, near), lerp(w.cy(z) + 6, p.pos.y + 2.5, near * near), z);
+      const f = z - 28; this.focus.set(w.cx(f), w.cy(f) + 1.5, f); cam.lookAt(_v.copy(this.focus).lerp(_w.set(p.pos.x - sn * 9, p.pos.y + 0.9, p.pos.z - c * 9), near));
+    }
+    this.setFov(i < 2 ? 50 : 60, 1);
   }
 
   resetCam() {
@@ -105,17 +155,19 @@ export class Game {
   }
 
   // ------------------------------------------------------------- scoring
-  onDamage(n, pos, label) {
-    if (this.state !== 'crash' && this.state !== 'drive') return;
+  /** Damage is only noted down during the crash. The bill is added up once everything has settled. */
+  onDamage(n, pos, label, src) {
+    if (this.state !== 'crash' && this.state !== 'drive' && this.state !== 'settle') return;
     this.damage += n;
-    if (label) { this.hud.pop(`${label} ${shortUsd(n)}`, pos, 'big', 1.9); this.audio.play('cash'); return; }
-    this.popUsd += n; this.popPos = pos.clone();
+    const key = src || 'street', b = this.bills.get(key);
+    if (b) b.usd += n; else this.bills.set(key, { src, usd: n, pos: pos.clone() });
+    if (label && !(this.said === label && this.runTime - this.saidAt < 1.2)) { this.said = label; this.saidAt = this.runTime; this.hud.pop(label, pos, 'big', 1.9); }
   }
 
   onWreck(car) {
-    if (this.state === 'menu' || this.state === 'results') return;
+    if (this.state !== 'drive' && this.state !== 'crash' && this.state !== 'settle') return;
     this.wrecks++;
-    this.onDamage(car.T.usd * 0.15, car.p1, null);
+    this.onDamage(car.T.usd * 0.15, car.p1, null, car);
     if (this.state === 'crash') {
       this.addCharge(1);
       this.clock = Math.min(this.clockMax, this.clock + 0.35 * clamp(1 - (this.runTime - this.crashAt) / 20)); // wrecks buy time, less and less of it
@@ -124,6 +176,7 @@ export class Game {
   }
 
   addCharge(n) {
+    if (this.broke) return; // one per run
     const before = this.charge < this.need;
     this.charge += n;
     if (before && this.charge >= this.need) { this.audio.play('ready'); this.hud.hint(this.input.isTouch ? 'Crashbreaker ready. Tap Boom!' : 'Crashbreaker ready. Hit Space!', 2.5); }
@@ -163,7 +216,7 @@ export class Game {
   }
 
   startCrash(dv) {
-    this.state = 'crash';
+    this.state = 'crash'; this.input.press.breaker = false; // that was the brake
     this.player.crash(); if (this.beam && dv > 6) this.beam.intensity = 0;
     this.world.sim.chaos = true;
     this.clock = this.clockMax = 12; this.crashAt = this.runTime;
@@ -178,7 +231,7 @@ export class Game {
 
   crashbreaker() {
     const p = this.player.pos.clone();
-    this.charge = 0; this.need += 4; this.hud.hint('');
+    this.broke = true; this.charge = 0; this.hud.hint('');
     this.world.sim.explode(p, 18, 17, 1);
     const b = this.player.car.body, v = b.linvel();
     this.steerDir(_dir);
@@ -186,10 +239,7 @@ export class Game {
     this.clockMax = Math.max(this.clockMax, 12); this.clock = Math.min(this.clockMax, this.clock + 5);
     this.hold = 0.45; this.flash = 1; this.shake = 1.3; this.impact = Math.min(1, this.impact + 0.5);
     this.hud.pop('CRASHBREAKER!', null, 'word', 1.2);
-    if (!this.broke) {
-      this.broke = true;
-      for (const l of this.world.crashPickups) if (l.kind === 'x4') { this.world.addPickup('x4', l.x, l.y, l.z); this.hud.hint('4X is out there. Steer to it!', 3); }
-    }
+    for (const l of this.world.crashPickups) if (l.kind === 'x4') { this.world.addPickup('x4', l.x, l.y, l.z); this.hud.hint('4X is out there. Steer to it!', 3); }
   }
 
   take(p) {
@@ -198,7 +248,7 @@ export class Game {
     const type = kindOf(p.kind);
     this.fx.ring(p.pos, 6, PICKUP_COLOR[type]);
     if (type === 'boost') { this.player.collectBoost(); this.audio.play('boost'); this.hud.pop('SPEED!', null, 'good', 0.8); return; }
-    if (type === 'cash') { this.cash += p.kind; this.audio.play('cash'); this.hud.pop(`+${shortUsd(p.kind)}`, p.pos, 'big', 1.5); }
+    if (type === 'cash') { this.cash += p.kind; this.audio.play('cash'); this.hud.mult('$', '#f2b632'); this.hud.pop('CASH!', p.pos, 'big', 1.5); }
     else {
       const n = type === 'x4' ? 4 : 2;
       this.mult *= n; this.audio.play('mult');
@@ -208,8 +258,51 @@ export class Game {
     this.clock = Math.min(this.clockMax, this.clock + 2);
   }
 
+  /** The clock is out: let the last wrecks slide to a halt before the bill is added up. */
+  settle() {
+    this.state = 'settle'; this.rest = 0; this.world.sim.calm = true; this.world.sim.chaos = true;
+    if (!this.player.car.wrecked) this.player.crash();
+    for (const p of this.world.pickups) p.mesh.visible = false; // too late for those
+    this.camDist ||= 16; this.hud.mode('settle'); this.hud.hint('');
+  }
+
+  /** Visits the wrecks one by one, nearest first, and puts a price on each. */
+  startCount() {
+    const all = [...this.bills.values()].filter((b) => b.usd >= 1), street = this.bills.get('street');
+    const cars = all.filter((b) => b.src?.T), sites = all.filter((b) => b.src && !b.src.T).sort((a, b) => a.usd - b.usd), here = this.player.pos.clone(), order = [];
+    while (cars.length) { let n = 0; cars.forEach((c, i) => { if (c.src.p1.distanceToSquared(here) < cars[n].src.p1.distanceToSquared(here)) n = i; }); const [c] = cars.splice(n, 1); order.push(c); here.copy(c.src.p1); }
+    const car = clamp(8 / (order.length || 1), 0.02, 0.7), site = clamp(3.6 / (sites.length || 1), 0.1, 0.9);
+    this.stops = [
+      ...order.map((b) => ({ name: NAMES[b.src.type], usd: b.usd, pos: b.src.gone ? b.pos : b.src.p1, t: car })),
+      ...sites.map((b) => ({ name: PLACES[b.src.label] || 'Building', usd: b.usd, pos: b.src.span || !b.src.model ? b.pos : new THREE.Vector3(b.src.x, b.src.y + 3, b.src.z), t: site })),
+    ];
+    if (street) this.stops.push({ name: 'Street and cargo', usd: street.usd, t: 0.8 });
+    if (this.cash) this.stops.push({ name: 'Cash bonus', usd: this.cash, t: 0.8 });
+    if (this.mult > 1) this.stops.push({ mult: this.mult, t: 1.3 });
+    if (!this.stops.length) { this.finish(); return; }
+    this.stops.push({ t: 0.9 }); // a moment to read the total
+    this.state = 'count'; this.next = 0.5; this.stop = null; this.resetCam(); this.input.clear();
+    this.hud.reset(); this.hud.cine(this.def.name, this.input.isTouch ? 'Tap to skip' : 'Space to skip'); this.hud.cut();
+  }
+
+  count(dt) {
+    const I = this.input, skip = ['breaker', 'ok', 'tap'].map((k) => I.hit(k)).some(Boolean);
+    if (skip) { this.finish(); return; }
+    this.next -= dt;
+    while (this.next <= 0) {
+      const s = this.stops.shift();
+      if (!s) { this.finish(); return; }
+      this.next += s.t;
+      if (s.mult) { this.tally *= s.mult; this.hud.pop(`MONEY MULTIPLIER ${s.mult}X`, null, 'word', 1.6); this.audio.play('mult'); }
+      else if (s.usd) {
+        this.tally += s.usd; if (s.pos) this.stop = s.pos;
+        this.hud.pop(`${s.name}\n${usd(s.usd)}`, s.pos || null, 'bill', s.pos ? 1.5 : 1); this.audio.play(s.usd > 150000 || !s.pos ? 'cash' : 'tick');
+      }
+    }
+  }
+
   finish() {
-    this.state = 'results'; this.inspect = false;
+    this.state = 'results'; this.inspect = false; this.input.clear();
     const total = Math.round((this.damage + this.cash) * this.mult), id = this.def.id;
     let medal = -1;
     this.def.targets.forEach((t, i) => { if (total >= t) medal = i; });
@@ -236,9 +329,11 @@ export class Game {
     if (this.state === 'drive') world.sim.prey = (player.pos.x - world.cx(player.pos.z)) / world.slant(player.pos.z);
     world.sim.step(() => {
       if (this.state === 'drive') player.drive(input, input.isTouch);
+      else if (this.state === 'intro') player.wait();
       else if (this.state === 'crash') player.aftertouch(this.steerDir(_dir), this.slowmo);
     });
     this.world.sim.reach = this.view.T.reach ?? 1;
+    if (this.state === 'settle') { this.rest += STEP; if (this.rest > 6 || (this.rest > 1.4 && world.sim.settled())) this.startCount(); return; }
     if (this.state !== 'drive' && this.state !== 'crash') return;
     const reach = this.state === 'drive' ? 3.1 : 4.4;
     for (const p of world.pickups) {
@@ -258,16 +353,17 @@ export class Game {
       if (player.boosting) {
         for (const s of [-0.6, 0.6]) this.fx.trail(_v.set(s, -0.4, 2.45).applyQuaternion(player.car.q1).add(player.pos), _w.copy(player.car.v).multiplyScalar(0.72), player.kick > 0);
       }
+      if (player.braking && player.speed > 9) { if (world.sim.tick % 4 === 0) this.fx.skid(_v.set(world.sim.tick % 8 ? 0.7 : -0.7, -0.55, 1.6).applyQuaternion(player.car.q1).add(player.pos)); this.audio.play('skid', clamp(player.speed / 40, 0.2, 1)); }
       if (Math.abs(player.steer) > 0.75 && player.grounded && player.speed > 30 && world.sim.tick % 5 === 0) { this.fx.skid(_v.set(0, -0.55, 1.6).applyQuaternion(player.car.q1).add(player.pos)); }
-      if (this.runTime > DRIVE_LIMIT || player.pos.y < -20) this.finish();
+      if (this.runTime > DRIVE_LIMIT || player.pos.y < -20) this.settle();
     } else {
       this.clock -= STEP;
       this.addCharge(STEP / 1.6); // trickle charge, so a bad landing still gets a second chance
-      if (player.car.gone || this.clock <= 0) { this.finish(); return; }
+      if (player.car.gone || this.clock <= 0) { this.settle(); return; }
       // Call it early once everything has come to rest and there is nothing left to trigger.
-      const still = this.broke && player.car.v.length() < 1.2 && this.charge < this.need && !input.x && !input.y;
+      const still = this.broke && player.car.v.length() < 1.2 && !input.x && !input.y;
       this.quiet = still && this.clockMax - this.clock > 5 ? this.quiet + STEP : 0;
-      if (this.quiet > 3) this.finish();
+      if (this.quiet > 3) this.settle();
     }
   }
 
@@ -275,8 +371,12 @@ export class Game {
   update(dt) {
     const { input } = this;
     input.poll();
-    input.freeLook = this.state === 'crash' || this.inspect;
-    const inRun = this.state === 'drive' || this.state === 'crash';
+    input.freeLook = this.state === 'crash' || this.state === 'settle' || this.inspect;
+    if (this.state === 'intro') {
+      this.tour += dt;
+      if (['breaker', 'ok', 'tap', 'up', 'boost'].map((k) => input.hit(k)).some(Boolean) || this.tour > TOUR[0] + TOUR[1] + TOUR[2]) { this.world.refill(); this.go(); }
+    } else if (this.state === 'count') this.count(dt);
+    const inRun = !['menu', 'results'].includes(this.state);
     if (inRun || this.state === 'results') {
       if (input.hit('retry') || (this.state === 'results' && input.hit('ok'))) { this.start(); return; }
       if (input.hit('menu')) { if (this.inspect) this.setInspect(false); else { this.openMenu(); return; } }
@@ -294,9 +394,6 @@ export class Game {
     world.sim.render(this.acc / STEP);
     this.fx.update(sdt, this.camera); shared.uTime.value += sdt;
 
-    this.popT -= dt;
-    if (this.popUsd > 12000 && this.popT <= 0) { this.hud.pop(`+${shortUsd(this.popUsd)}`, this.popPos, this.popUsd > 200000 ? 'big' : ''); this.popUsd = 0; this.popT = 0.3; if (this.state === 'crash') this.audio.play('tick'); }
-
     for (const p of world.pickups) {
       if (p.taken) continue;
       const k = p.mesh.userData, a = Math.min(1, (world.sim.time - p.born) * 3 + (p.kind === 'boost' ? 1 : 0));
@@ -304,7 +401,7 @@ export class Game {
       p.mesh.scale.setScalar(Math.max(0.01, a * (p.kind === 'boost' ? 1.45 : 1.25)));
     }
 
-    if (this.state === 'drive') this.placeDriveCam(dt); else this.placeOrbitCam(dt);
+    if (this.state === 'drive') this.placeDriveCam(dt); else if (this.state === 'intro') this.placeTourCam(); else this.placeOrbitCam(dt);
     this.shake = Math.max(0, this.shake - dt * 1.7);
     const s = this.shake * this.shake * 0.9;
     if (s > 0.001) { this.camera.position.x += (Math.random() - 0.5) * s; this.camera.position.y += (Math.random() - 0.5) * s; this.camera.rotateZ((Math.random() - 0.5) * s * 0.05); }
@@ -360,13 +457,13 @@ export class Game {
       this.focus.x = clamp(this.focus.x, -170, 170); this.focus.z = clamp(this.focus.z, -150, this.world.startZ);
       this.focus.y = damp(this.focus.y, this.world.cy(this.focus.z) + 2, 6, dt);
     } else {
-      const m = this.player.car.mesh.position;
-      this.focus.x = damp(this.focus.x, m.x, 9, dt); this.focus.y = damp(this.focus.y, Math.max(1, m.y), 7, dt); this.focus.z = damp(this.focus.z, m.z, 9, dt);
-      if (!this.touched) this.orbit += dt * (this.state === 'results' ? 0.16 : 0.045); // drift until the player takes over
+      const m = (this.state === 'count' && this.stop) || this.player.car.mesh.position, pace = this.state === 'count' ? 3.2 : 9;
+      this.focus.x = damp(this.focus.x, m.x, pace, dt); this.focus.y = damp(this.focus.y, Math.max(1, m.y), pace * 0.8, dt); this.focus.z = damp(this.focus.z, m.z, pace, dt);
+      if (!this.touched) this.orbit += dt * (this.state === 'results' ? 0.16 : this.state === 'count' ? 0.12 : 0.045); // drift until the player takes over
       if (this.player.car.gone) this.focus.y = Math.max(2, this.focus.y);
     }
     const yaw = this.orbit;
-    const goal = this.state === 'results' ? 27 : this.slowmo ? 11 : this.hold > 0 && this.broke ? 26 : 16;
+    const goal = this.state === 'results' ? 27 : this.state === 'count' ? 21 : this.slowmo ? 11 : this.hold > 0 && this.broke ? 26 : 16;
     this.camDist = damp(this.camDist, goal * this.zoom, 5, dt);
     const aim = (e) => _dir.set(Math.sin(yaw) * Math.cos(e), Math.sin(e), Math.cos(yaw) * Math.cos(e));
     let d = this.camDist;

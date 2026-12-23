@@ -145,6 +145,9 @@ export class World {
     for (const q of this.grass) this.group.add(q.mesh);
   }
 
+  /** Puts the traffic back to where it stands as a run starts. */
+  refill() { this.sim.clearTraffic(); this.fill?.(); this.sim.prewarm(); }
+
   // ------------------------------------------------------------- roads and traffic
   road(pts, o = {}) { const r = new Road(pts, { urban: !!this.def.city, ...o }); this.roads.push(r); return r; }
   /** Lane that follows any road. dir 1 runs with its points, -1 against; off counts from the centre line to the driver's right. */
@@ -165,12 +168,18 @@ export class World {
     const types = ['sedan', 'hatch', 'estate', 'suv', 'pickup', 'sports', 'van', ...(def.city ? ['taxi', 'taxi', 'police'] : [])], o = { types, speed: 13, once: true };
     const edge = Math.max(def.lip ?? 0, this.ramped ?? 0), line = this.firstCross(main, w, 1), stop = edge ? at(edge + 14) : line < 1e9 ? line : at(24); // a jump or a ramp is kept clear for you
     const loose = !!edge || def.end !== undefined, to = def.lip ? at(def.lip - 1) : edge ? at(edge) : loose ? main.len : at(-240);
-    for (const i of [0, 1]) {
-      const out = this.lane(main, (i + 0.5) * w, 1, { ...o, gap: 30, to, stop, signals: true, loose });
-      const first = at(startZ - 34 + i * 16); sim.lay(out, i && !edge ? stop - 16 : stop - 105, first); if (out.last.s - first > 14) sim.spawnOn(out, first); // one right in front as you set off
-      const back = this.lane(main, (i + 0.5) * w, -1, { ...o, gap: 34, from: at(startZ + 220), to: stop - 8 });
-      sim.lay(back, back.length + at(startZ + 220) - at(startZ - 70 + i * 24), 0);
-    }
+    const lanes = [0, 1].map((i) => ({
+      out: this.lane(main, (i + 0.5) * w, 1, { ...o, gap: 30, to, stop, signals: true, loose }),
+      back: this.lane(main, (i + 0.5) * w, -1, { ...o, gap: 130, from: at(startZ + 220), to: stop - 8 }),
+    }));
+    // Mostly open road, to build up speed on: a car or two each way, then a short queue at the junction.
+    this.fill = () => lanes.forEach(({ out, back }, i) => {
+      const hi = i && !edge ? stop - 16 : stop - 105, tail = i && !edge ? hi - 40 : hi, first = at(startZ - 95 - i * 70);
+      out.gap = 30; sim.lay(out, hi, tail); out.gap = 130; sim.lay(out, Math.min(tail - 60, (tail + first) / 2 + 30), first);
+      if (!i && (!out.last || out.last.s - first > 45)) sim.spawnOn(out, first); // one well ahead as you set off
+      sim.lay(back, back.length + at(startZ + 220) - at(startZ - 120 - i * 65), 0);
+    });
+    this.fill();
   }
   /** Where a road crosses a railway on the level, its lanes get gates. */
   gates() {

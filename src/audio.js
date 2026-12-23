@@ -88,7 +88,7 @@ export class Audio {
     const c = this.ctx;
     if (!c || this.muted) return;
     const t = c.currentTime;
-    if (t - (this.last[name] || 0) < ({ crash: 0.05, crumble: 0.08, boom: 0.07, clank: 0.05, horn: 0.3 }[name] || 0)) return;
+    if (t - (this.last[name] || 0) < ({ crash: 0.05, crumble: 0.08, boom: 0.07, clank: 0.05, skid: 0.2, tick: 0.05, horn: 0.3 }[name] || 0)) return;
     this.last[name] = t;
     if (pos && this.listener) vol *= clamp(1.3 - this.listener.distanceTo(pos) / 130, 0.08, 1);
     const L = this.low;
@@ -107,6 +107,7 @@ export class Audio {
     else if (name === 'cash') [0, 0.07].forEach((d, i) => this.tone('square', 990 + i * 330, 990 + i * 330, 0.13, 0.16, d));
     else if (name === 'mult') [0, 0.08, 0.16, 0.26].forEach((d, i) => this.tone('square', 523 * [1, 1.26, 1.5, 2][i], 523 * [1, 1.26, 1.5, 2][i], 0.17, 0.17, d));
     else if (name === 'ready') [0, 0.1].forEach((d) => this.tone('sawtooth', 440, 880, 0.09, 0.15, d));
+    else if (name === 'skid') { this.hiss(t, 0.28, 1500 + Math.random() * 500, vol * 0.3, L, 'bandpass'); this.tone('sawtooth', 760, 690, 0.22, vol * 0.035); }
     else if (name === 'tick') this.tone('square', 1300, 1300, 0.02, 0.05);
     else if (name === 'ui') this.tone('square', 520, 780, 0.06, 0.1);
     else if (name === 'horn') { const f = 330 + Math.random() * 160; this.tone('sawtooth', f, f * 0.98, 0.45, vol * 0.09); this.tone('sawtooth', f * 1.26, f * 1.24, 0.45, vol * 0.09); }

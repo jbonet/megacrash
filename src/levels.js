@@ -19,7 +19,7 @@ export const LEVELS = [
   {
     // Broadway: a slanted avenue and a fork around a flatiron block, five streets in one junction.
     id: 'downtown', name: 'Rush Hour Row', blurb: 'Five streets, one junction, five past five. The avenue splits around the clock tower.',
-    theme: 'city', seed: 11, length: 280, end: -10, over: -42, city: true, relief: 'flat', hills: 0, peaks: 0, targets: [20e6, 50e6, 120e6], breaker: 5,
+    theme: 'city', seed: 11, length: 280, end: -10, over: -42, city: true, relief: 'flat', hills: 0, peaks: 0, targets: [15e6, 40e6, 100e6], breaker: 5,
     height: [[42, 0], [120, 6], [190, 3], [280, 12]], kit: [...NEWYORK, 'ward'], back: [...BLOCKS, 'hirise', 'office4', 'csd'],
     roads(w) {
       this.cross = w.road([[-520, 118], [-190, 44], [-70, 15], [0, 0], [70, -13], [190, -40], [520, -112]], { half: 8.4, lanes: [2, 2], gap: 14 });
@@ -42,7 +42,7 @@ export const LEVELS = [
   {
     // An old French town: a roundabout with an oak in the middle and five narrow streets.
     id: 'roundabout', name: 'Rond-Point Panic', blurb: 'Priority to the right, unless you are doing 260. Half-timbered houses fold like cards.',
-    theme: 'town', seed: 7, length: 300, end: 19, over: -46, lamp: 'classic', hills: 10, targets: [12e6, 35e6, 90e6], breaker: 5, peaks: 120, paved: (x, z) => Math.hypot(x, z) < 118 && z < 104 && Math.hypot(x, z) > 12.6,
+    theme: 'town', seed: 7, length: 300, end: 19, over: -46, lamp: 'classic', hills: 10, targets: [8e6, 25e6, 65e6], breaker: 5, peaks: 120, paved: (x, z) => Math.hypot(x, z) < 118 && z < 104 && Math.hypot(x, z) > 12.6,
     curve: [[95, 0], [205, -26], [300, 6]], height: [[42, 0], [150, 9], [300, 24]], kit: [...FRANCE, 'market'], back: ['house'],
     roads(w) {
       this.ring = w.road(arc(0, 0, 18, 0, PI * 2, 25), { half: 4.6, lanes: [1, 0], line: 'none', step: 1.6 });
@@ -69,7 +69,7 @@ export const LEVELS = [
   {
     // Cliff road that dives to a fishing harbour and ends at the sea wall.
     id: 'coast', name: 'Last Light Coast', blurb: 'Down the cliff road into the sun. At the bottom there is a sea wall, a lighthouse and a queue.',
-    theme: 'coast', seed: 29, length: 420, end: 6, over: -28, relief: 'coast', side: 1, sea: -9, pad: 46, fall: 190, bank: 13, targets: [12e6, 35e6, 90e6], breaker: 5, peaks: 210, cap: 400,
+    theme: 'coast', seed: 29, length: 420, end: 6, over: -28, relief: 'coast', side: 1, sea: -9, pad: 46, fall: 190, bank: 13, targets: [10e6, 30e6, 80e6], breaker: 5, peaks: 210, cap: 400,
     curve: [[70, 0], [150, 26], [245, -30], [335, 24], [420, 0]], height: [[42, 0], [130, 12], [420, 58]], horizon: (x, z) => smooth((-x + z * 0.25 - 120) / 900), lamp: 'classic',
     kit: ['lighthouse', 'moncontour', 'lemans2', 'angers1', 'lemans', 'nivelles8', 'nivellescorner', 'troyes'], extra: ['cliff1', 'cliff2', 'cliff3', 'coastrocks'], paved: (x, z) => Math.hypot(x, z * 1.4) < 74 && z < 40,
     roads(w) {
@@ -89,7 +89,7 @@ export const LEVELS = [
   },
   {
     id: 'canyon', name: 'Dead Drop Canyon', blurb: 'The bridge is out. Aim the fall at the tanker convoy on the bend below.',
-    theme: 'canyon', seed: 37, length: 340, end: 58, over: -74, relief: 'mesa', hills: 52, targets: [30e6, 70e6, 170e6], breaker: 5, bank: 20, peaks: 260, pad: 84,
+    theme: 'canyon', seed: 37, length: 340, end: 58, over: -74, relief: 'mesa', hills: 52, targets: [22e6, 60e6, 150e6], breaker: 5, bank: 20, peaks: 260, pad: 84,
     curve: [[125, 0], [215, -26], [300, 12], [340, 12]], height: [[86, 0], [94, 24, 'line'], [104, 23], [160, 26], [340, 44]], lip: 96, resume: 57,
     kit: ['western', 'desert', 'oldstore', 'roadshop', 'silos', 'derelict'], extra: ['cliff1', 'cliff2'],
     roads(w) {
@@ -110,7 +110,7 @@ export const LEVELS = [
   {
     // Docks: a T-junction on the quay, with a goods line slicing across the approach.
     id: 'harbor', name: 'Container Carnage', blurb: 'Beat the goods train over the crossing, then take the quayside by storm.',
-    theme: 'port', seed: 51, length: 300, end: 4, over: -44, relief: 'dock', hills: 1.5, sea: -3.4, targets: [45e6, 90e6, 200e6], breaker: 5, peaks: 60, paved: (x, z) => Math.abs(x) < 230 && z < 70,
+    theme: 'port', seed: 51, length: 300, end: 4, over: -44, relief: 'dock', hills: 1.5, sea: -3.4, targets: [35e6, 75e6, 170e6], breaker: 5, peaks: 60, paved: (x, z) => Math.abs(x) < 230 && z < 70,
     curve: [[62, 0], [140, -24], [225, 20], [300, 0]], height: [[42, 0], [150, 5], [300, 2]], kit: ['factory', 'sawtooth', 'derelict', 'silos', 'silos2', 'crane', 'depot', 'mons'], back: ['factory', 'sawtooth', 'office3'],
     roads(w) {
       this.quay = w.road([[-600, -96], [-300, -52], [-130, -8], [0, -4], [120, -14], [260, 40], [600, 90]], { half: 8.2, lanes: [2, 2], line: 'white', gap: 13 });
@@ -130,7 +130,7 @@ export const LEVELS = [
   {
     // Interchange: a slanted six-lane motorway with a curved flyover on top.
     id: 'overpass', name: 'Overpass Overkill', blurb: 'Take the ramp and land on the flyover, or stay low and kick its legs out.',
-    theme: 'bypass', seed: 23, length: 310, over: -104, tunnel: -104, targets: [30e6, 70e6, 160e6], breaker: 6, hills: 16, peaks: 240, bank: 22, pad: 80,
+    theme: 'bypass', seed: 23, length: 310, over: -104, tunnel: -104, targets: [22e6, 60e6, 140e6], breaker: 6, hills: 16, peaks: 240, bank: 22, pad: 80,
     curve: [[60, 0], [190, 26], [310, 0]], height: [[42, 0], [310, 18]], extra: ['cliff1', 'cliff2'], kit: ['office3', 'office6', 'towerblock', 'soviet', 'sawtooth', 'depot'],
     roads(w) {
       this.way = w.road([[-640, -330], [-300, -120], [-120, -40], [0, 2], [120, 46], [300, 130], [640, 330]], { half: 12.4, lanes: [3, 3], line: 'white', speed: 19, gap: 18 });
@@ -179,7 +179,7 @@ export function randomLevel(seed = Math.floor(Math.random() * 1e6)) {
   const far = urban ? ['office3', 'hirise', 'csd'] : [];
   return {
     id: 'random', name: `${r.pick(A)} ${r.pick(B)}`, blurb: `Map #${seed}. Never the same twice, but you can replay this one.`, theme, seed, length, city: urban, end: ends ? -4 : undefined, over: ends ? -half - 24 : -92, relief: urban || theme === 'port' ? 'flat' : theme === 'canyon' ? 'mesa' : 'hills',
-    hills: urban ? 0 : theme === 'canyon' ? 44 : r.range(9, 20), peaks: urban ? 0 : r.range(120, 300), targets: [16e6, 45e6, 110e6], breaker: r.int(4, 6), lamp: ['town', 'coast', 'snow'].includes(theme) ? 'classic' : undefined,
+    hills: urban ? 0 : theme === 'canyon' ? 44 : r.range(9, 20), peaks: urban ? 0 : r.range(120, 300), targets: [12e6, 35e6, 90e6], breaker: r.int(4, 6), lamp: ['town', 'coast', 'snow'].includes(theme) ? 'classic' : undefined,
     curve: urban ? [[0, 0]] : [...(ends ? [] : [[-600, bend * 9], [-46, 0]]), [64, 0], [64 + (length - 64) / 2, bend], [length, 0]], height: [[42, 0], [r.range(110, 160), r.range(2, top)], [length, top]], kit: [...homes, mark], back: far, paved: urban ? undefined : (x, z) => Math.hypot(x, z) < 70 && z < 50,
     roads(w) {
       const a = Math.tan(tilt * 0.75), y = (x) => x * a, o = { half, lanes: [lanes, lanes], line: r.pick(['yellow', 'white']), speed: r.range(12, 18), gap: 8 + lanes * 3 };
